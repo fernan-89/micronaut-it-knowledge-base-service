@@ -32,7 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * The Article aggregate through its repository against a real MongoDB: the guarded save, the unique {@code (key, version)} index, tenant
  * scoping, every collection filter, and above all the free-text search, which only a real text index can prove (mocks cannot): the
- * weighted text index {@link com.thinklab.infrastructure.adapter.out.persistence.repository.ArticleIndexInitializer} creates at startup
+ * weighted text index the kit creates at startup
  * finds an article by a word of its title, its body or its keywords, and only inside the tenant.
  */
 @MicronautTest(packages = "com.thinklab", transactional = false)
