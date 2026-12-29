@@ -70,6 +70,12 @@ Do not put personal data or credentials in an article: it is stored with the art
 030 the article lifecycle, review by another person, and versions · 031 links are references · 032 two audiences and the search ·
 033 guarded writes.
 
+## Shared code
+
+The RFC 7807 error answers (`GlobalExceptionHandler`) and the Hash Token Registry client come from
+`micronaut-thinklab-service-kit` (its ADR-006). The HTTP status of a business error is the last three digits of its
+code, so a new exception needs no mapping here.
+
 ## License
 
 Licensed under the [PolyForm Strict License 1.0.0](LICENSE): you may read and use this software for noncommercial purposes only. Modifying it, creating derivative works, redistributing it and any commercial use are not permitted without a separate written license. This software is not open source.
