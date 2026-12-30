@@ -32,7 +32,7 @@ workflow, with versions.
 |---|---|
 | initiate | `POST /it-knowledge-base/v1/initiate` `{"title":"Switch drops packets","body":"Reboot it every Sunday","category":"NETWORK","keywords":["switch","firmware"],"visibility":"PUBLIC","relatedProblemIds":["<uuid>"],"relatedIncidentIds":[]}` (staff; the caller is the author) |
 | retrieve | `GET /it-knowledge-base/v1/{id}/retrieve` (a REQUESTER: published public only) |
-| retrieve (collection) | `GET /it-knowledge-base/v1/retrieve?q=&status=&category=&visibility=&keyword=&problemId=&incidentId=&authorId=` (a REQUESTER is forced to published public) |
+| retrieve (collection) | `GET /it-knowledge-base/v1/retrieve?q=&status=&category=&visibility=&keyword=&problemId=&incidentId=&authorId=` (a REQUESTER is forced to published public): comes in parts, newest first, 100 at a time and at most 500 with `limit`, the address of the next one in the `Link` header (kit ADR-018); the text comes with the article, not with the list |
 | versions/retrieve | `GET /it-knowledge-base/v1/{id}/versions/retrieve` (every version of the article, oldest first; staff) |
 | update | `PUT /it-knowledge-base/v1/{id}/update` (title, body, category, keywords, visibility, links; DRAFT only) |
 | control/submit | `PUT /it-knowledge-base/v1/{id}/control/submit` (DRAFT -> IN_REVIEW) |

@@ -5,10 +5,12 @@ import com.thinklab.application.mapper.ArticleMapper;
 import com.thinklab.domain.model.Article.ArticleStatus;
 import com.thinklab.domain.model.Article.Visibility;
 import com.thinklab.domain.repository.ArticleRepository;
+import com.thinklab.kit.page.Page;
+import com.thinklab.kit.page.PageRequest;
 import jakarta.inject.Singleton;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 
 import java.util.UUID;
 
@@ -27,7 +29,7 @@ public class RetrieveArticlesUseCase {
         this.articleRepository = articleRepository;
     }
 
-    public Flux<ArticleResponse> execute(UUID organisationId, ArticleRepository.Filter filter, String role) {
+    public Mono<Page<ArticleResponse>> execute(UUID organisationId, ArticleRepository.Filter filter, String role, PageRequest part) {
         log.info("[USE CASE] Searching Articles for organisation: {} role: {}", organisationId, role);
 
         boolean requester = ArticleWorkflow.isRequester(role);
@@ -35,6 +37,6 @@ public class RetrieveArticlesUseCase {
                 ? new ArticleRepository.Filter(filter.text(), ArticleStatus.PUBLISHED, filter.category(), Visibility.PUBLIC, filter.keyword(), filter.problemId(),
                         filter.incidentId(), null)
                 : filter;
-        return articleRepository.findAll(organisationId, effective).map(article -> ArticleMapper.toResponse(article, requester));
+        return articleRepository.findAll(organisationId, effective, part).map(page -> page.map(article -> ArticleMapper.toResponse(article, requester)));
     }
 }

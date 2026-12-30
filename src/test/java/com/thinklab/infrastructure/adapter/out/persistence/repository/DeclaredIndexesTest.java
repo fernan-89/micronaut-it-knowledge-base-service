@@ -23,7 +23,7 @@ class DeclaredIndexesTest {
         ArticleIndexes declared = new ArticleIndexes();
 
         assertEquals(ArticleMongoRepositoryAdapter.COLLECTION_NAME, declared.collection());
-        assertEquals(List.of("organisationId_1_articleKey_1_version_1", "organisationId_1_status_1", "organisationId_1_relatedProblemIds_1", "organisationId_1_relatedIncidentIds_1", "organisationId_1_keywords_1", "organisationId_1_article_text"), names(declared, index -> true));
+        assertEquals(List.of("organisationId_1_articleKey_1_version_1", "organisationId_1_status_1", "organisationId_1_relatedProblemIds_1", "organisationId_1_relatedIncidentIds_1", "organisationId_1_keywords_1", "organisationId_1_article_text", "organisationId_1_createdAt_-1__id_-1"), names(declared, index -> true));
         assertEquals(List.of("organisationId_1_articleKey_1_version_1"), names(declared, index -> index.getOptions().isUnique()));
         assertEquals(List.of("organisationId_1_article_text"), names(declared, index -> index.getOptions().getWeights() != null));
     }

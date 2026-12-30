@@ -13,8 +13,12 @@ import com.thinklab.domain.repository.ArticleRepository;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.ArticleDocument;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.ArticleDocument.ArticlePersistenceMapper;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.ArticleDocument.AuditEntryDocument;
+import com.thinklab.kit.data.ListOrder;
 import com.thinklab.kit.data.MongoFailures;
+import com.thinklab.kit.data.MongoPages;
 import com.thinklab.kit.data.ServiceDatabase;
+import com.thinklab.kit.page.Page;
+import com.thinklab.kit.page.PageRequest;
 import jakarta.inject.Singleton;
 import org.bson.conversions.Bson;
 import org.slf4j.Logger;
@@ -38,6 +42,7 @@ public class ArticleMongoRepositoryAdapter implements ArticleRepository {
 
     private static final Logger log = LoggerFactory.getLogger(ArticleMongoRepositoryAdapter.class);
     static final String COLLECTION_NAME = "articles";
+    static final ListOrder<ArticleDocument> NEWEST_FIRST = ListOrder.descending("createdAt", ArticleDocument::getCreatedAt, ArticleDocument::getId);
     private static final String FIELD_ID = "_id";
     private static final String FIELD_ORGANISATION = "organisationId";
     private static final String FIELD_STATUS = "status";
@@ -76,7 +81,7 @@ public class ArticleMongoRepositoryAdapter implements ArticleRepository {
     }
 
     @Override
-    public Flux<Article> findAll(UUID organisationId, Filter filter) {
+    public Mono<Page<Article>> findAll(UUID organisationId, Filter filter, PageRequest part) {
         List<Bson> filters = new ArrayList<>();
         filters.add(Filters.eq(FIELD_ORGANISATION, organisationId));
         if (filter.text() != null) {
@@ -104,7 +109,7 @@ public class ArticleMongoRepositoryAdapter implements ArticleRepository {
             filters.add(Filters.eq("authorId", filter.authorId()));
         }
 
-        return Flux.from(getCollection().find(Filters.and(filters))).map(ArticlePersistenceMapper::toDomain);
+        return MongoPages.read(getCollection(), Filters.and(filters), NEWEST_FIRST, part, "auditTrail", "body").map(page -> page.map(ArticlePersistenceMapper::toDomain));
     }
 
     @Override

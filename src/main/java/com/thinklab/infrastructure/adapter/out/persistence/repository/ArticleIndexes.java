@@ -34,6 +34,7 @@ public class ArticleIndexes implements DeclaredIndexes {
                 new IndexModel(Indexes.ascending("organisationId", "keywords"), new IndexOptions().name("organisationId_1_keywords_1")),
                 new IndexModel(Indexes.compoundIndex(Indexes.ascending("organisationId"), Indexes.text("title"), Indexes.text("body"), Indexes.text("keywords")),
                         new IndexOptions().name("organisationId_1_article_text")
-                                .defaultLanguage("none").weights(new Document("title", 10).append("keywords", 5).append("body", 1))));
+                                .defaultLanguage("none").weights(new Document("title", 10).append("keywords", 5).append("body", 1))),
+                ArticleMongoRepositoryAdapter.NEWEST_FIRST.index("organisationId"));
     }
 }

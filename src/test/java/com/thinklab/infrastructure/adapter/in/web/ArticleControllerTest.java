@@ -18,6 +18,10 @@ import com.thinklab.application.usecase.UpdateArticleUseCase;
 import com.thinklab.domain.model.Article.ArticleStatus;
 import com.thinklab.domain.model.Article.Visibility;
 import com.thinklab.domain.repository.ArticleRepository.Filter;
+import com.thinklab.kit.page.Page;
+import com.thinklab.kit.page.PageRequest;
+import io.micronaut.http.HttpRequest;
+import io.micronaut.http.HttpResponse;
 import io.micronaut.http.HttpStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -25,7 +29,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
@@ -88,17 +91,17 @@ class ArticleControllerTest {
     void retrieve() {
         UUID anyId = UUID.randomUUID();
         when(retrieveArticleUseCase.execute(id, tenant, "REQUESTER")).thenReturn(Mono.just(sample()));
-        when(retrieveArticlesUseCase.execute(eq(tenant), any(Filter.class), eq(null))).thenReturn(Flux.just(sample(), sample()));
+        when(retrieveArticlesUseCase.execute(eq(tenant), any(Filter.class), eq(null), any())).thenReturn(Mono.just(new Page<>(List.of(sample(), sample()), null)));
         when(retrieveArticleVersionsUseCase.execute(id, tenant, null)).thenReturn(Mono.just(List.of(sample())));
 
         StepVerifier.create(controller.retrieveById(id, tenantHeader, "REQUESTER")).assertNext(response -> assertEquals(HttpStatus.OK, response.getStatus())).verifyComplete();
-        StepVerifier.create(controller.retrieveAll(tenantHeader, null, " firmware ", ArticleStatus.PUBLISHED, "NETWORK", Visibility.PUBLIC, "switch", anyId, anyId, "op"))
+        StepVerifier.create(controller.retrieveAll(HttpRequest.GET("/"), tenantHeader, null, " firmware ", ArticleStatus.PUBLISHED, "NETWORK", Visibility.PUBLIC, "switch", anyId, anyId, "op", null, null).map(HttpResponse::body))
                 .assertNext(list -> assertEquals(2, list.size())).verifyComplete();
-        StepVerifier.create(controller.retrieveAll(tenantHeader, null, "  ", null, null, null, null, null, null, null)).assertNext(list -> assertEquals(2, list.size())).verifyComplete();
-        StepVerifier.create(controller.retrieveAll(tenantHeader, null, null, null, null, null, null, null, null, null)).assertNext(list -> assertEquals(2, list.size())).verifyComplete();
+        StepVerifier.create(controller.retrieveAll(HttpRequest.GET("/"), tenantHeader, null, "  ", null, null, null, null, null, null, null, null, null).map(HttpResponse::body)).assertNext(list -> assertEquals(2, list.size())).verifyComplete();
+        StepVerifier.create(controller.retrieveAll(HttpRequest.GET("/"), tenantHeader, null, null, null, null, null, null, null, null, null, null, null).map(HttpResponse::body)).assertNext(list -> assertEquals(2, list.size())).verifyComplete();
         StepVerifier.create(controller.retrieveVersions(id, tenantHeader, null)).assertNext(list -> assertEquals(1, list.size())).verifyComplete();
-        verify(retrieveArticlesUseCase).execute(tenant, new Filter("firmware", ArticleStatus.PUBLISHED, "NETWORK", Visibility.PUBLIC, "switch", anyId, anyId, "op"), null);
-        verify(retrieveArticlesUseCase, org.mockito.Mockito.times(2)).execute(tenant, new Filter(null, null, null, null, null, null, null, null), null);
+        verify(retrieveArticlesUseCase).execute(tenant, new Filter("firmware", ArticleStatus.PUBLISHED, "NETWORK", Visibility.PUBLIC, "switch", anyId, anyId, "op"), null, PageRequest.first());
+        verify(retrieveArticlesUseCase, org.mockito.Mockito.times(2)).execute(tenant, new Filter(null, null, null, null, null, null, null, null), null, PageRequest.first());
     }
 
     @Test
