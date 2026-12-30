@@ -18,7 +18,10 @@ import com.thinklab.application.usecase.UpdateArticleUseCase;
 import com.thinklab.domain.model.Article.ArticleStatus;
 import com.thinklab.domain.model.Article.Visibility;
 import com.thinklab.domain.repository.ArticleRepository;
+import com.thinklab.kit.page.PageRequest;
+import com.thinklab.kit.web.PageResponse;
 import io.micronaut.core.annotation.Nullable;
+import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.MediaType;
 import io.micronaut.http.annotation.Body;
@@ -115,9 +118,13 @@ public class ArticleController {
         return Mono.defer(() -> retrieveArticleUseCase.execute(id, UUID.fromString(tenantId), role)).map(HttpResponse::ok);
     }
 
-    /** Behavior Qualifier: {@code retrieve} (collection). {@code q} is a free-text search; a REQUESTER is forced to published public articles. */
+    /**
+     * Behavior Qualifier: {@code retrieve} (collection). {@code q} is a free-text search; a REQUESTER is forced to published public articles.
+     * Newest first, {@code limit} at a time (100, at most 500), with the next part in the {@code Link} header (kit ADR-018).
+     */
     @Get("/retrieve")
-    public Mono<List<ArticleResponse>> retrieveAll(
+    public Mono<HttpResponse<List<ArticleResponse>>> retrieveAll(
+            HttpRequest<?> request,
             @Header(TENANT_HEADER) @NotBlank String tenantId,
             @Header(ROLE_HEADER) @Nullable String role,
             @QueryValue @Nullable String q,
@@ -127,13 +134,15 @@ public class ArticleController {
             @QueryValue @Nullable String keyword,
             @QueryValue @Nullable UUID problemId,
             @QueryValue @Nullable UUID incidentId,
-            @QueryValue @Nullable String authorId
+            @QueryValue @Nullable String authorId,
+            @QueryValue @Nullable Integer limit,
+            @QueryValue @Nullable String cursor
     ) {
         log.info("[ACTION: RETRIEVE_ARTICLES] Received request to search Articles for organisation: {} q: {} status: {}", tenantId, q, status);
 
         String text = q == null || q.isBlank() ? null : q.trim();
         var filter = new ArticleRepository.Filter(text, status, category, visibility, keyword, problemId, incidentId, authorId);
-        return Mono.defer(() -> retrieveArticlesUseCase.execute(UUID.fromString(tenantId), filter, role).collectList());
+        return Mono.defer(() -> retrieveArticlesUseCase.execute(UUID.fromString(tenantId), filter, role, PageRequest.of(limit, cursor))).map(page -> PageResponse.of(request, page));
     }
 
     /** Behavior Qualifier: {@code versions/retrieve}. Every version of the article, oldest first (staff). */

@@ -1,5 +1,9 @@
 package com.thinklab.infrastructure.adapter.out.persistence;
 
+import java.util.stream.Stream;
+import java.time.Duration;
+import com.thinklab.kit.page.Page;
+import com.thinklab.kit.page.PageRequest;
 import com.thinklab.kit.test.Containers;
 import com.mongodb.reactivestreams.client.MongoClient;
 import com.thinklab.domain.exception.DuplicateArticleException;
@@ -32,7 +36,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * The Article aggregate through its repository against a real MongoDB: the guarded save, the unique {@code (key, version)} index, tenant
  * scoping, every collection filter, and above all the free-text search, which only a real text index can prove (mocks cannot): the
- * weighted text index {@link com.thinklab.infrastructure.adapter.out.persistence.repository.ArticleIndexInitializer} creates at startup
+ * weighted text index the kit creates at startup
  * finds an article by a word of its title, its body or its keywords, and only inside the tenant.
  */
 @MicronautTest(packages = "com.thinklab", transactional = false)
@@ -61,7 +65,7 @@ class ArticlePersistenceIT implements TestPropertyProvider {
     }
 
     private List<Article> list(UUID organisation, Filter filter) {
-        return articles.findAll(organisation, filter).collectList().block();
+        return articles.findAll(organisation, filter, PageRequest.first()).flatMapIterable(Page::items).collectList().block();
     }
 
     private static Filter text(String text) {
@@ -181,5 +185,21 @@ class ArticlePersistenceIT implements TestPropertyProvider {
         assertTrue(keys.contains(new Document("organisationId", 1).append("relatedProblemIds", 1)));
         assertTrue(keys.contains(new Document("organisationId", 1).append("relatedIncidentIds", 1)));
         assertTrue(keys.contains(new Document("organisationId", 1).append("keywords", 1)));
+    }
+
+    @Test
+    @DisplayName("the list comes in parts, newest first: what is created in between repeats nothing and leaves nothing out")
+    void articlesInParts() {
+        UUID organisation = UUID.randomUUID();
+        List<UUID> stored = Flux.range(0, 5).delayElements(Duration.ofMillis(5)).concatMap(i -> articles.create(newArticle(organisation, "t", "b", null, Visibility.PUBLIC, null))).map(Article::getId).collectList().block();
+
+        Page<Article> first = articles.findAll(organisation, text(null), PageRequest.of(2, null)).block();
+        articles.create(newArticle(organisation, "t", "b", null, Visibility.PUBLIC, null)).block();
+        Page<Article> second = articles.findAll(organisation, text(null), PageRequest.of(2, first.next())).block();
+        Page<Article> last = articles.findAll(organisation, text(null), PageRequest.of(2, second.next())).block();
+
+        List<UUID> read = Stream.of(first, second, last).flatMap(part -> part.items().stream()).map(Article::getId).toList();
+        assertEquals(stored.reversed(), read);
+        assertNull(last.next());
     }
 }

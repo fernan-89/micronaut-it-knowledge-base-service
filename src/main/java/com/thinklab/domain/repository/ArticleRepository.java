@@ -4,6 +4,8 @@ import com.thinklab.domain.model.Article;
 import com.thinklab.domain.model.Article.ArticleAuditEntry;
 import com.thinklab.domain.model.Article.ArticleStatus;
 import com.thinklab.domain.model.Article.Visibility;
+import com.thinklab.kit.page.Page;
+import com.thinklab.kit.page.PageRequest;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -30,7 +32,8 @@ public interface ArticleRepository {
     /** Every version of one article, oldest first. */
     Flux<Article> findByKey(UUID articleKey, UUID organisationId);
 
-    Flux<Article> findAll(UUID organisationId, Filter filter);
+    /** One part of the list, newest first, without the audit trail and the text of each. */
+    Mono<Page<Article>> findAll(UUID organisationId, Filter filter, PageRequest part);
 
     /** Persists the state the article reached with its audit entry; a lost race is {@link com.thinklab.domain.exception.InvalidArticleStatusException} (409, retry). */
     Mono<Void> save(Article article, ArticleStatus expectedStatus, ArticleAuditEntry auditEntry);

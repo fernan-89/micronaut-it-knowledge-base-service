@@ -13,6 +13,8 @@ import com.thinklab.domain.model.Article.Visibility;
 import com.thinklab.domain.repository.ArticleRepository;
 import com.thinklab.domain.repository.ArticleRepository.Filter;
 import com.thinklab.kit.domain.HashServicePort;
+import com.thinklab.kit.page.Page;
+import com.thinklab.kit.page.PageRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -24,6 +26,7 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -114,16 +117,16 @@ class ArticleUseCaseTest {
     @Test
     @DisplayName("search: staff filters pass through; a REQUESTER is forced to PUBLISHED and PUBLIC and cannot filter by author")
     void search() {
-        when(repository.findAll(eq(org), any(Filter.class))).thenReturn(Flux.just(published(Visibility.PUBLIC)));
+        when(repository.findAll(eq(org), any(Filter.class), any())).thenReturn(Mono.just(new Page<>(List.of(published(Visibility.PUBLIC)), null)));
         UUID problem = UUID.randomUUID();
         var filter = new Filter("firmware", ArticleStatus.DRAFT, "NETWORK", Visibility.INTERNAL, "switch", problem, null, "author-1");
         RetrieveArticlesUseCase useCase = new RetrieveArticlesUseCase(repository);
 
-        StepVerifier.create(useCase.execute(org, filter, null)).expectNextCount(1).verifyComplete();
-        StepVerifier.create(useCase.execute(org, filter, REQUESTER)).assertNext(response -> assertNull(response.authorId())).verifyComplete();
+        StepVerifier.create(useCase.execute(org, filter, null, PageRequest.first()).flatMapIterable(Page::items)).expectNextCount(1).verifyComplete();
+        StepVerifier.create(useCase.execute(org, filter, REQUESTER, PageRequest.first()).flatMapIterable(Page::items)).assertNext(response -> assertNull(response.authorId())).verifyComplete();
 
         ArgumentCaptor<Filter> captured = ArgumentCaptor.forClass(Filter.class);
-        verify(repository, times(2)).findAll(eq(org), captured.capture());
+        verify(repository, times(2)).findAll(eq(org), captured.capture(), any());
         assertEquals(filter, captured.getAllValues().get(0));
         assertEquals(new Filter("firmware", ArticleStatus.PUBLISHED, "NETWORK", Visibility.PUBLIC, "switch", problem, null, null), captured.getAllValues().get(1));
     }

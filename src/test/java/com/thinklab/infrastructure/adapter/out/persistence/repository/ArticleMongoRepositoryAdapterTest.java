@@ -17,6 +17,9 @@ import com.thinklab.domain.model.Article.Visibility;
 import com.thinklab.domain.repository.ArticleRepository.Filter;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.ArticleDocument;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.ArticleDocument.ArticlePersistenceMapper;
+import com.thinklab.kit.data.ServiceDatabase;
+import com.thinklab.kit.page.Page;
+import com.thinklab.kit.page.PageRequest;
 import org.bson.BsonDocument;
 import org.bson.BsonObjectId;
 import org.bson.conversions.Bson;
@@ -36,8 +39,8 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Answers.RETURNS_SELF;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.lenient;
@@ -63,13 +66,13 @@ class ArticleMongoRepositoryAdapterTest {
         lenient().when(mongoClient.getDatabase("thinklab_it_knowledge_base_db")).thenReturn(mongoDatabase);
         lenient().when(mongoDatabase.getCollection("articles", ArticleDocument.class)).thenReturn(mongoCollection);
         lenient().when(mongoCollection.withCodecRegistry(any())).thenReturn(mongoCollection);
-        adapter = new ArticleMongoRepositoryAdapter(mongoClient, "mongodb://localhost:27017/thinklab_it_knowledge_base_db");
+        adapter = new ArticleMongoRepositoryAdapter(new ServiceDatabase(mongoClient, "mongodb://localhost:27017/thinklab_it_knowledge_base_db"));
         organisationId = UUID.randomUUID();
         article = Article.createNew(UUID.randomUUID(), organisationId, "Switch drops packets", "Reboot it", "NETWORK", Set.of("switch"), Visibility.PUBLIC, Set.of(), Set.of(), "author-1");
     }
 
     private FindPublisher<ArticleDocument> finds(Article... found) {
-        FindPublisher<ArticleDocument> publisher = mock(FindPublisher.class);
+        FindPublisher<ArticleDocument> publisher = mock(FindPublisher.class, RETURNS_SELF);
         when(mongoCollection.find(any(Bson.class))).thenReturn(publisher);
         lenient().when(publisher.first()).thenReturn(publisher);
         lenient().when(publisher.sort(any())).thenReturn(publisher);
@@ -82,12 +85,11 @@ class ArticleMongoRepositoryAdapterTest {
     }
 
     @Test
-    @DisplayName("the database falls back to the service default when the URI has none")
-    void databaseFallback() {
-        ArticleMongoRepositoryAdapter fallback = new ArticleMongoRepositoryAdapter(mongoClient, "mongodb://localhost:27017");
+    @DisplayName("a create answers what it stored")
+    void createAnswersWhatItStored() {
         when(mongoCollection.insertOne(any(ArticleDocument.class))).thenReturn(Mono.just(InsertOneResult.acknowledged(new BsonObjectId(new ObjectId()))));
 
-        StepVerifier.create(fallback.create(article)).expectNext(article).verifyComplete();
+        StepVerifier.create(adapter.create(article)).expectNext(article).verifyComplete();
     }
 
     @Test
@@ -103,14 +105,6 @@ class ArticleMongoRepositoryAdapterTest {
         StepVerifier.create(adapter.create(article)).expectError(DuplicateArticleException.class).verify();
         StepVerifier.create(adapter.create(article)).expectError(MongoWriteException.class).verify();
         StepVerifier.create(adapter.create(article)).expectError(IllegalStateException.class).verify();
-    }
-
-    @Test
-    @DisplayName("isDuplicateKey recognises only a duplicate-key write error")
-    void isDuplicateKey() {
-        assertTrue(ArticleMongoRepositoryAdapter.isDuplicateKey(new MongoWriteException(new WriteError(11000, "dup", new BsonDocument()), new ServerAddress())));
-        assertFalse(ArticleMongoRepositoryAdapter.isDuplicateKey(new MongoWriteException(new WriteError(121, "other", new BsonDocument()), new ServerAddress())));
-        assertFalse(ArticleMongoRepositoryAdapter.isDuplicateKey(new RuntimeException()));
     }
 
     @Test
@@ -134,9 +128,9 @@ class ArticleMongoRepositoryAdapterTest {
         finds(article);
         UUID anyId = UUID.randomUUID();
 
-        StepVerifier.create(adapter.findAll(organisationId, new Filter("firmware", ArticleStatus.PUBLISHED, "NETWORK", Visibility.PUBLIC, " Switch ", anyId, anyId, "author-1")))
+        StepVerifier.create(adapter.findAll(organisationId, new Filter("firmware", ArticleStatus.PUBLISHED, "NETWORK", Visibility.PUBLIC, " Switch ", anyId, anyId, "author-1"), PageRequest.first()).flatMapIterable(Page::items))
                 .expectNextCount(1).verifyComplete();
-        StepVerifier.create(adapter.findAll(organisationId, new Filter(null, null, null, null, null, null, null, null))).expectNextCount(1).verifyComplete();
+        StepVerifier.create(adapter.findAll(organisationId, new Filter(null, null, null, null, null, null, null, null), PageRequest.first()).flatMapIterable(Page::items)).expectNextCount(1).verifyComplete();
 
         ArgumentCaptor<Bson> filter = ArgumentCaptor.forClass(Bson.class);
         verify(mongoCollection, times(2)).find(filter.capture());
